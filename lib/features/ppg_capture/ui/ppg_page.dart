@@ -1,0 +1,172 @@
+import 'dart:async';
+
+import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
+
+import '../controller/ppg_capture_controller.dart';
+import '../data/ble_service.dart';
+import '../data/csv_recorder.dart';
+import '../domain/ppg_aggregator.dart';
+import '../drivers/pinetime_driver.dart';
+import '../models/capture_status.dart';
+
+/// Pantalla de captura.
+/// Importante: aquí se decide qué driver usar.
+/// Hoy: PineTimeDriver.
+/// Mañana: se cambia por otro driver sin reescribir el controller ni la UI.
+class PpgPage extends StatefulWidget {
+  const PpgPage({super.key, required this.device});
+  final DiscoveredDevice device;
+
+  @override
+  State<PpgPage> createState() => _PpgPageState();
+}
+
+class _PpgPageState extends State<PpgPage> {
+  late final PpgCaptureController controller;
+
+  StreamSubscription<CaptureStatus>? _statusSub;
+  CaptureStatus _status = CaptureStatus.initial(driverName: 'PineTime');
+  List<FlSpot> _spots = [];
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Elegir driver:
+    final driver = PineTimeDriver();
+
+    // Si el driver requiere agregación (PineTime), se le pasa un agregador.
+    controller = PpgCaptureController(
+      ble: BleService(),
+      recorder: CsvRecorder(),
+      driver: driver,
+      aggregator: driver.needsAggregation ? PpgAggregator() : null,
+      pollMs: 2000,
+      recordSeconds: 90,
+      windowSeconds: 30,
+      dt: 0.05,
+    );
+
+    _statusSub = controller.status$.listen((s) {
+      if (!mounted) return;
+      setState(() => _status = s);
+
+      if (s.phase == CapturePhase.error && s.error != null) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(s.error!)));
+      }
+      if (s.phase == CapturePhase.completed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('✅ Grabación completa. CSV listo.')),
+        );
+      }
+    });
+
+    controller.spots$.listen((spots) {
+      if (!mounted) return;
+      setState(() => _spots = spots);
+    });
+
+    controller.start(deviceId: widget.device.id);
+  }
+
+  @override
+  void dispose() {
+    _statusSub?.cancel();
+    controller.dispose();
+    super.dispose();
+  }
+
+  String _subtitle() {
+    switch (_status.phase) {
+      case CapturePhase.connecting:
+        return 'Conectando…';
+      case CapturePhase.priming:
+        return 'Enganchando al stream… (priming)';
+      case CapturePhase.waitingFirstData:
+        return 'Esperando primer dato válido…';
+      case CapturePhase.recording:
+        return 'Grabando… restante: ${_status.remainingSeconds}s';
+      case CapturePhase.completed:
+        return '✅ Completado. CSV listo para compartir.';
+      case CapturePhase.error:
+        return _status.error ?? 'Error';
+      case CapturePhase.disconnected:
+      default:
+        return 'Desconectado';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxX = _spots.isNotEmpty ? _spots.last.x : 0.0;
+    final minX = (maxX - 30) < 0 ? 0.0 : (maxX - 30);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.device.name.isNotEmpty ? widget.device.name : widget.device.id,
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Re-sincronizar',
+            icon: const Icon(Icons.sync),
+            onPressed: () => controller.resync(),
+          ),
+          IconButton(
+            tooltip: 'Compartir CSV',
+            icon: const Icon(Icons.share),
+            onPressed: () => controller.shareCsvIfAvailable(),
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          children: [
+            Card(
+              child: ListTile(
+                title: Text('${_status.driverName} • ${_subtitle()}'),
+                subtitle: Text(
+                  'misses=${_status.misses} • sameRaw=${_status.sameRaw}\n'
+                  'lastRead=${_status.lastReadWall?.toIso8601String() ?? "-"}\n'
+                  'lastValid=${_status.lastValidWall?.toIso8601String() ?? "-"}\n'
+                  'csv=${_status.csvPath ?? "-"}',
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: _spots.isEmpty
+                      ? const Center(child: Text('Esperando datos PPG…'))
+                      : LineChart(
+                          LineChartData(
+                            minX: minX,
+                            maxX: maxX,
+                            titlesData: const FlTitlesData(show: false),
+                            gridData: const FlGridData(show: true),
+                            borderData: FlBorderData(show: true),
+                            lineBarsData: [
+                              LineChartBarData(
+                                spots: _spots,
+                                isCurved: false,
+                                dotData: const FlDotData(show: false),
+                              ),
+                            ],
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
