@@ -10,8 +10,13 @@ class CsvRecorder {
   IOSink? _sink;
   String? filePath;
 
+  /// Indica si hay un sink abierto (grabación activa).
   bool get isRecording => _sink != null;
 
+  /// Crea un archivo temporal en documentos de la app.
+  ///
+  /// Flutter recomienda escribir en la carpeta de documentos usando
+  /// `path_provider`. Esto evita rutas hardcodeadas en Android/iOS.
   Future<void> startTemp({String prefix = "ppg"}) async {
     await abort(deleteFile: true);
 
@@ -22,11 +27,17 @@ class CsvRecorder {
     _file = File(path);
     filePath = path;
 
+    // `openWrite` devuelve un IOSink para escribir por streaming.
     _sink = _file!.openWrite(mode: FileMode.write);
     _sink!.writeln('time,value');
     await _sink!.flush();
   }
 
+  /// Escribe un segmento incremental de la señal.
+  ///
+  /// - `t0` es el timestamp base (segundos) para el primer sample.
+  /// - `dt` es el período entre samples (ej. 0.05s = 20Hz).
+  /// - `values` son los samples crudos (uint16).
   Future<void> writeSegment({
     required double t0,
     required double dt,
@@ -42,6 +53,9 @@ class CsvRecorder {
     await sink.flush();
   }
 
+  /// Cierra y renombra el archivo temporal a definitivo.
+  ///
+  /// Retorna la ruta del CSV final o null si no había sesión.
   Future<String?> commit() async {
     final f = _file;
     final sink = _sink;
@@ -59,6 +73,9 @@ class CsvRecorder {
     return filePath;
   }
 
+  /// Cancela la grabación y opcionalmente elimina el archivo temporal.
+  ///
+  /// Se usa en errores o al salir para no dejar archivos corruptos.
   Future<void> abort({bool deleteFile = true}) async {
     try {
       await _sink?.flush();

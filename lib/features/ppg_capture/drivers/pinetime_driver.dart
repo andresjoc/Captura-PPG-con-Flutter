@@ -43,6 +43,7 @@ class PineTimeDriver implements PpgDeviceDriver {
     required int pollMs,
   }) async* {
     // READ polling secuencial.
+    // `async*` crea un Stream desde una función generadora.
     while (true) {
       final raw = await ble.readChar(
         deviceId: deviceId,
@@ -64,6 +65,7 @@ class PineTimeDriver implements PpgDeviceDriver {
     required Future<List<int>> Function() readOnceWithTimeout,
   }) async {
     // Priming robusto: leer rápido y verificar que el payload cambia.
+    // Esto reduce falsos positivos cuando el stream está "congelado".
     List<int>? prevRaw;
 
     for (var i = 0; i < primeMaxTries; i++) {

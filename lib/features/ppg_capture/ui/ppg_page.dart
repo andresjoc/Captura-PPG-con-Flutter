@@ -12,6 +12,26 @@ import '../drivers/pinetime_driver.dart';
 import '../models/capture_status.dart';
 
 /// Pantalla de captura.
+///
+/// ================== FRONT vs BACK (en ESTA pantalla) ==================
+/// FRONT (Flutter UI):
+/// - Este archivo es 100% UI: widgets, AppBar, botones, gráfico, textos.
+/// - El `build` solo construye la vista, no conoce detalles BLE.
+/// - La UI se actualiza escuchando Streams (`status$`, `spots$`).
+///
+/// BACK (en este repo):
+/// - No existe servidor web. El "backend" es el **hardware BLE**.
+/// - El acceso al backend está encapsulado en:
+///   1) `PpgCaptureController`: orquesta conexión, validación y CSV.
+///   2) `PpgDeviceDriver` (y su implementación `PineTimeDriver`): define
+///      cómo leer/decodificar la señal del dispositivo.
+/// - Esta UI **consume** el backend al llamar:
+///   `controller.start(deviceId: ...)`, que dispara conexión BLE y lectura.
+///
+/// Resumen del flujo:
+/// UI (frontend) -> Controller -> Driver -> BLE -> dispositivo físico.
+/// ======================================================================
+///
 /// Importante: aquí se decide qué driver usar.
 /// Hoy: PineTimeDriver.
 /// Mañana: se cambia por otro driver sin reescribir el controller ni la UI.
@@ -49,6 +69,9 @@ class _PpgPageState extends State<PpgPage> {
       dt: 0.05,
     );
 
+    // Suscripción a estado observable del controller.
+    // `listen` ejecuta el callback cada vez que llega un evento del Stream.
+    // BACKEND CONSUMIDO: `controller.status$` refleja el estado del BLE/driver.
     _statusSub = controller.status$.listen((s) {
       if (!mounted) return;
       setState(() => _status = s);
@@ -65,11 +88,15 @@ class _PpgPageState extends State<PpgPage> {
       }
     });
 
+    // Suscripción al stream de puntos para el gráfico.
+    // BACKEND CONSUMIDO: `controller.spots$` trae los samples decodificados.
     controller.spots$.listen((spots) {
       if (!mounted) return;
       setState(() => _spots = spots);
     });
 
+    // Iniciar captura automáticamente al entrar a la pantalla.
+    // BACKEND CONSUMIDO: `start` conecta BLE y comienza lectura del sensor.
     controller.start(deviceId: widget.device.id);
   }
 
@@ -80,6 +107,7 @@ class _PpgPageState extends State<PpgPage> {
     super.dispose();
   }
 
+  /// Texto auxiliar para mostrar el estado actual.
   String _subtitle() {
     switch (_status.phase) {
       case CapturePhase.connecting:
@@ -102,6 +130,7 @@ class _PpgPageState extends State<PpgPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Calculamos el rango visible del gráfico (ventana de 30s).
     final maxX = _spots.isNotEmpty ? _spots.last.x : 0.0;
     final minX = (maxX - 30) < 0 ? 0.0 : (maxX - 30);
 
@@ -114,11 +143,13 @@ class _PpgPageState extends State<PpgPage> {
           IconButton(
             tooltip: 'Re-sincronizar',
             icon: const Icon(Icons.sync),
+            // BACKEND CONSUMIDO: `resync` reinicia el stream BLE/driver.
             onPressed: () => controller.resync(),
           ),
           IconButton(
             tooltip: 'Compartir CSV',
             icon: const Icon(Icons.share),
+            // BACKEND CONSUMIDO: `shareCsvIfAvailable` usa el archivo generado.
             onPressed: () => controller.shareCsvIfAvailable(),
           ),
         ],

@@ -1,4 +1,7 @@
 /// Estados de alto nivel de la captura.
+///
+/// En Flutter es común manejar un "state machine" explícito
+/// para evitar que la UI infiera estados con heurísticas.
 enum CapturePhase {
   disconnected,
   connecting,
@@ -10,6 +13,11 @@ enum CapturePhase {
 }
 
 /// Estado observable para la UI.
+///
+/// Patrón típico en Flutter/Dart:
+/// - el controller emite este objeto por un Stream
+/// - la UI escucha y se reconstruye en base a este estado
+///
 /// La UI no debe inferir estados por “si hay datos o no”,
 /// sino escuchar este objeto.
 class CaptureStatus {

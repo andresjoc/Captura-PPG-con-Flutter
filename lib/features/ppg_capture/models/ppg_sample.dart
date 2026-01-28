@@ -10,5 +10,6 @@ class PpgSample {
   /// Valor crudo del PPG (uint16).
   final int value;
 
+  /// `const` permite instancias inmutables en tiempo de compilación.
   const PpgSample({required this.t, required this.value});
 }
