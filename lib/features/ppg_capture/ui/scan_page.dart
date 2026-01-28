@@ -9,8 +9,22 @@ import 'ppg_page.dart';
 
 /// UI demo: escanear BLE y abrir la pantalla de captura.
 ///
-/// Esta es una **pantalla de frontend**: dibuja widgets y responde a eventos
-/// de usuario. El "backend" que consume es el BLE (hardware), no un servidor.
+/// ================== FRONT vs BACK (en ESTA pantalla) ==================
+/// FRONT (Flutter UI):
+/// - Todo lo que vive en este archivo es **frontend**: widgets, botones,
+///   layout, navegación y renderizado de listas.
+/// - Flutter es declarativo: el método `build` describe "cómo se ve" la UI
+///   según el estado actual (_devices, scanning).
+///
+/// BACK (en este repo):
+/// - No hay backend HTTP aquí. El "backend" efectivo es el **hardware BLE**
+///   (el reloj/sensor que emite datos).
+/// - Esta pantalla "consume el backend" llamando a `BleService.scan()`,
+///   que produce un Stream de dispositivos encontrados.
+///
+/// Resumen del flujo en esta pantalla:
+/// UI (frontend) -> BleService.scan() -> plugin BLE -> dispositivos físicos.
+/// ======================================================================
 class ScanPage extends StatefulWidget {
   const ScanPage({super.key});
   @override

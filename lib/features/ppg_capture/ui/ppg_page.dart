@@ -13,15 +13,28 @@ import '../models/capture_status.dart';
 
 /// Pantalla de captura.
 ///
+/// ================== FRONT vs BACK (en ESTA pantalla) ==================
+/// FRONT (Flutter UI):
+/// - Este archivo es 100% UI: widgets, AppBar, botones, gráfico, textos.
+/// - El `build` solo construye la vista, no conoce detalles BLE.
+/// - La UI se actualiza escuchando Streams (`status$`, `spots$`).
+///
+/// BACK (en este repo):
+/// - No existe servidor web. El "backend" es el **hardware BLE**.
+/// - El acceso al backend está encapsulado en:
+///   1) `PpgCaptureController`: orquesta conexión, validación y CSV.
+///   2) `PpgDeviceDriver` (y su implementación `PineTimeDriver`): define
+///      cómo leer/decodificar la señal del dispositivo.
+/// - Esta UI **consume** el backend al llamar:
+///   `controller.start(deviceId: ...)`, que dispara conexión BLE y lectura.
+///
+/// Resumen del flujo:
+/// UI (frontend) -> Controller -> Driver -> BLE -> dispositivo físico.
+/// ======================================================================
+///
 /// Importante: aquí se decide qué driver usar.
 /// Hoy: PineTimeDriver.
 /// Mañana: se cambia por otro driver sin reescribir el controller ni la UI.
-///
-/// Flutter UI (frontend):
-/// - Renderiza un gráfico (fl_chart) con samples PPG.
-/// - Expone acciones (resync, share).
-/// Backend consumido:
-/// - BLE + driver del dispositivo, manejados por el controller.
 class PpgPage extends StatefulWidget {
   const PpgPage({super.key, required this.device});
   final DiscoveredDevice device;
