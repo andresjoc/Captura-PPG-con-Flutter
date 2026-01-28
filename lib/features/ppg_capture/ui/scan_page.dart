@@ -75,6 +75,8 @@ class _ScanPageState extends State<ScanPage> {
     });
 
     // `listen` suscribe al Stream: cada dispositivo encontrado actualiza el UI.
+    // BACKEND CONSUMIDO: `ble.scan()` inicia el escaneo BLE en el hardware
+    // y emite dispositivos detectados (fuera de la UI).
     _sub = ble.scan().listen(
       (d) {
         setState(() => _devices[d.id] = d);

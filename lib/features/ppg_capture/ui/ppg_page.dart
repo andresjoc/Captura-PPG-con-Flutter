@@ -71,6 +71,7 @@ class _PpgPageState extends State<PpgPage> {
 
     // Suscripción a estado observable del controller.
     // `listen` ejecuta el callback cada vez que llega un evento del Stream.
+    // BACKEND CONSUMIDO: `controller.status$` refleja el estado del BLE/driver.
     _statusSub = controller.status$.listen((s) {
       if (!mounted) return;
       setState(() => _status = s);
@@ -88,12 +89,14 @@ class _PpgPageState extends State<PpgPage> {
     });
 
     // Suscripción al stream de puntos para el gráfico.
+    // BACKEND CONSUMIDO: `controller.spots$` trae los samples decodificados.
     controller.spots$.listen((spots) {
       if (!mounted) return;
       setState(() => _spots = spots);
     });
 
     // Iniciar captura automáticamente al entrar a la pantalla.
+    // BACKEND CONSUMIDO: `start` conecta BLE y comienza lectura del sensor.
     controller.start(deviceId: widget.device.id);
   }
 
@@ -140,11 +143,13 @@ class _PpgPageState extends State<PpgPage> {
           IconButton(
             tooltip: 'Re-sincronizar',
             icon: const Icon(Icons.sync),
+            // BACKEND CONSUMIDO: `resync` reinicia el stream BLE/driver.
             onPressed: () => controller.resync(),
           ),
           IconButton(
             tooltip: 'Compartir CSV',
             icon: const Icon(Icons.share),
+            // BACKEND CONSUMIDO: `shareCsvIfAvailable` usa el archivo generado.
             onPressed: () => controller.shareCsvIfAvailable(),
           ),
         ],
