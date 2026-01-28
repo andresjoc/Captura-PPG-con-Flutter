@@ -131,6 +131,9 @@ class _ScanPageState extends State<ScanPage> {
             subtitle: Text('id: ${d.id} • RSSI: ${d.rssi}'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
+              // FRONT -> BACK (navegación): al seleccionar un dispositivo BLE,
+              // se navega a `PpgPage` y se **pasa el objeto `d`** (dispositivo)
+              // para que esa pantalla inicie la captura sobre ese hardware.
               Navigator.push(
                 context,
                 MaterialPageRoute(builder: (_) => PpgPage(device: d)),
