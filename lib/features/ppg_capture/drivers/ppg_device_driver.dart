@@ -43,6 +43,9 @@ abstract class PpgDeviceDriver {
   ///
   /// - Para READ: un loop que lee y hace delay.
   /// - Para NOTIFY: `ble.subscribeChar(...)`.
+  ///
+  /// En Dart, `Stream<List<int>>` representa una secuencia de paquetes
+  /// (cada paquete es un `List<int>` con los bytes crudos).
   Stream<List<int>> rawStream({
     required BleService ble,
     required String deviceId,

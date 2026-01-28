@@ -12,9 +12,16 @@ import '../drivers/pinetime_driver.dart';
 import '../models/capture_status.dart';
 
 /// Pantalla de captura.
+///
 /// Importante: aquí se decide qué driver usar.
 /// Hoy: PineTimeDriver.
 /// Mañana: se cambia por otro driver sin reescribir el controller ni la UI.
+///
+/// Flutter UI (frontend):
+/// - Renderiza un gráfico (fl_chart) con samples PPG.
+/// - Expone acciones (resync, share).
+/// Backend consumido:
+/// - BLE + driver del dispositivo, manejados por el controller.
 class PpgPage extends StatefulWidget {
   const PpgPage({super.key, required this.device});
   final DiscoveredDevice device;
@@ -49,6 +56,8 @@ class _PpgPageState extends State<PpgPage> {
       dt: 0.05,
     );
 
+    // Suscripción a estado observable del controller.
+    // `listen` ejecuta el callback cada vez que llega un evento del Stream.
     _statusSub = controller.status$.listen((s) {
       if (!mounted) return;
       setState(() => _status = s);
@@ -65,11 +74,13 @@ class _PpgPageState extends State<PpgPage> {
       }
     });
 
+    // Suscripción al stream de puntos para el gráfico.
     controller.spots$.listen((spots) {
       if (!mounted) return;
       setState(() => _spots = spots);
     });
 
+    // Iniciar captura automáticamente al entrar a la pantalla.
     controller.start(deviceId: widget.device.id);
   }
 
@@ -80,6 +91,7 @@ class _PpgPageState extends State<PpgPage> {
     super.dispose();
   }
 
+  /// Texto auxiliar para mostrar el estado actual.
   String _subtitle() {
     switch (_status.phase) {
       case CapturePhase.connecting:
@@ -102,6 +114,7 @@ class _PpgPageState extends State<PpgPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Calculamos el rango visible del gráfico (ventana de 30s).
     final maxX = _spots.isNotEmpty ? _spots.last.x : 0.0;
     final minX = (maxX - 30) < 0 ? 0.0 : (maxX - 30);
 

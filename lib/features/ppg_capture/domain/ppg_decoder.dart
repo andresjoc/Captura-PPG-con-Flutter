@@ -1,5 +1,9 @@
 /// Decodifica 128 bytes como 64 uint16 little-endian.
 /// Equivalente a Python: struct.unpack('<64H', raw)
+///
+/// En Dart:
+/// - `<<` es corrimiento a la izquierda (multiplica por 256).
+/// - `|` es OR bit a bit para reconstruir el uint16.
 List<int> decode64U16LE(List<int> raw) {
   final out = List<int>.filled(64, 0);
   for (var i = 0; i < 64; i++) {

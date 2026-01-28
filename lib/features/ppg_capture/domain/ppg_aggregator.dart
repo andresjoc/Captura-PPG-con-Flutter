@@ -1,6 +1,10 @@
+// Función helper de Dart: `=>` es sintaxis de "función de una sola expresión".
 int _min(int a, int b) => a < b ? a : b;
 
 /// Resultado del cálculo de solape.
+///
+/// `index` indica dónde se detectó la superposición y `overlappedSize`
+/// indica cuántos elementos coincidieron.
 class OverlapResult {
   final int? index;
   final int overlappedSize;
@@ -9,6 +13,9 @@ class OverlapResult {
 
 /// Port del algoritmo Python: busca i con máxima coincidencia
 /// comparando arr1[i:] con arr2[:-i].
+///
+/// Este algoritmo "alinea" dos buffers para encontrar el área común
+/// cuando el firmware envía buffers solapados (ring-buffer).
 OverlapResult mostOverlapIndex(List<int> arr1, List<int> arr2) {
   int? ind;
   var overlappedSize = 20;
@@ -31,6 +38,9 @@ OverlapResult mostOverlapIndex(List<int> arr1, List<int> arr2) {
 }
 
 /// Port del diffSubsetRange de Python (ignorando últimos 4 por safety).
+///
+/// Retorna el rango [start, end] donde arr1 y arr2 difieren; se usa para
+/// obtener el "segmento nuevo" de datos que aún no estaban agregados.
 ({int start, int end}) diffSubsetRange(List<int> arr1, List<int> arr2) {
   final n = _min(arr1.length, arr2.length);
   final safeN = (n - 4) < 0 ? 0 : (n - 4);
@@ -50,6 +60,9 @@ OverlapResult mostOverlapIndex(List<int> arr1, List<int> arr2) {
 }
 
 /// Port del add_new_data de Python.
+///
+/// Dado el buffer agregado actual y dos buffers consecutivos (arr1, arr2),
+/// agrega solo la porción nueva de arr2 que no estaba en arr1.
 List<int> addNewData(List<int> aggregatedData, List<int> arr1, List<int> arr2) {
   final r = mostOverlapIndex(arr1, arr2);
   final ind = r.index;
@@ -74,6 +87,9 @@ List<int> addNewData(List<int> aggregatedData, List<int> arr1, List<int> arr2) {
 }
 
 /// Agregador para relojes que entregan buffers solapados (ring-buffer).
+///
+/// - `push` recibe un buffer crudo y devuelve el agregado acumulado.
+/// - `reset` reinicia el estado entre sesiones.
 class PpgAggregator {
   List<int>? _last;
   List<int> aggregated = [];

@@ -12,14 +12,20 @@ import '../drivers/ppg_device_driver.dart';
 import '../models/capture_status.dart';
 
 /// Controller genérico para captura PPG.
+///
+/// Rol en la arquitectura:
+/// - Está entre la UI (frontend) y el "backend" BLE (hardware).
+/// - Expone Streams para que la UI reaccione sin conocer detalles BLE.
+/// - Encapsula lógica de conexión, validación de stream y escritura CSV.
+///
 /// Se apoya en un `PpgDeviceDriver` para:
 /// - obtener el stream raw (READ o NOTIFY)
 /// - decodificar bytes a samples
 /// - decidir si requiere agregación (solapes) o no
 ///
 /// La UI solo consume:
-/// - `status$`
-/// - `spots$`
+/// - `status$` (Stream de estado)
+/// - `spots$` (Stream de puntos para el gráfico)
 /// y llama:
 /// - start/resync/stop/share
 class PpgCaptureController {
@@ -65,9 +71,12 @@ class PpgCaptureController {
   });
 
   // ===== streams =====
+  // StreamController.broadcast permite múltiples listeners.
+  // UI + otros consumidores pueden escuchar a la vez.
   final _statusCtrl = StreamController<CaptureStatus>.broadcast();
   final _spotsCtrl = StreamController<List<FlSpot>>.broadcast();
 
+  // En Dart se usan getters para exponer propiedades calculadas/privadas.
   Stream<CaptureStatus> get status$ => _statusCtrl.stream;
   Stream<List<FlSpot>> get spots$ => _spotsCtrl.stream;
 
@@ -125,6 +134,8 @@ class PpgCaptureController {
       ),
     );
 
+    // `connect` devuelve un Stream de estados (connected/disconnected).
+    // `listen` usa un callback async porque al conectar se inicia lógica extra.
     _connSub = ble
         .connect(deviceId)
         .listen(
@@ -182,6 +193,7 @@ class PpgCaptureController {
     final f = File(path);
     if (!await f.exists()) return;
 
+    // share_plus comparte archivos con el sistema operativo.
     await Share.shareXFiles([XFile(path)], text: 'PPG CSV');
   }
 
