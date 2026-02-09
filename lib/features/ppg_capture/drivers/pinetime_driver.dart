@@ -34,6 +34,9 @@ class PineTimeDriver implements PpgDeviceDriver {
   int get safetyTail => 10;
 
   @override
+  double get sampleRateHz => 10.0;
+
+  @override
   List<int> decodeSamples(List<int> raw) => decode64U16LE(raw);
 
   @override

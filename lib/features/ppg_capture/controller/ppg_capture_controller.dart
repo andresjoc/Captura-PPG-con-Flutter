@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../data/ble_service.dart';
 import '../data/csv_recorder.dart';
 import '../domain/ppg_aggregator.dart';
+import '../domain/ppg_butterworth_filter.dart';
 import '../drivers/ppg_device_driver.dart';
 import '../models/capture_status.dart';
 
@@ -35,6 +36,7 @@ class PpgCaptureController {
   final int primeIntervalMs;
 
   final double dt;
+  final double sampleRateHz;
   final double windowSeconds;
 
   // ===== dependencias =====
@@ -47,6 +49,7 @@ class PpgCaptureController {
   /// Agregador opcional (solo si driver.needsAggregation==true).
   /// Se usa PpgAggregator para PineTime (solapes).
   final PpgAggregator? aggregator;
+  late final PpgButterworthBandpass _plotFilter;
 
   PpgCaptureController({
     required this.ble,
@@ -60,9 +63,12 @@ class PpgCaptureController {
     this.maxSameRaw = 3,
     this.primeMaxTries = 20,
     this.primeIntervalMs = 200,
-    this.dt = 0.05,
+    required this.sampleRateHz,
+    double? dt,
     this.windowSeconds = 30,
-  });
+  }) : dt = dt ?? (1 / sampleRateHz) {
+    _plotFilter = PpgButterworthBandpass(sampleRateHz: sampleRateHz);
+  }
 
   // ===== streams =====
   final _statusCtrl = StreamController<CaptureStatus>.broadcast();
@@ -94,6 +100,8 @@ class PpgCaptureController {
   int _prevLen = 0; // para agregado
   double _t = 0.0;
   final List<FlSpot> _spots = [];
+  final List<double> _rawForPlot = [];
+  int _plottedSamples = 0;
 
   String? _csvPath;
 
@@ -212,6 +220,8 @@ class PpgCaptureController {
     _prevLen = 0;
     _t = 0.0;
     _spots.clear();
+    _rawForPlot.clear();
+    _plottedSamples = 0;
 
     _csvPath = null;
 
@@ -442,15 +452,19 @@ class PpgCaptureController {
       newSegment = decodedSamples;
     }
 
-    // CSV incremental:
+    // CSV incremental (guardar CRUDA):
     final t0 = DateTime.now().millisecondsSinceEpoch / 1000.0;
     await recorder.writeSegment(t0: t0, dt: dt, values: newSegment);
 
-    // Gráfica:
-    for (final v in newSegment) {
-      _spots.add(FlSpot(_t, v.toDouble()));
+    // Gráfica (mostrar FILTRADA: Butterworth pasa-banda + filtfilt).
+    _rawForPlot.addAll(newSegment.map((v) => v.toDouble()));
+    final filtered = _plotFilter.filtfilt(_rawForPlot);
+
+    for (var i = _plottedSamples; i < filtered.length; i++) {
+      _spots.add(FlSpot(_t, filtered[i]));
       _t += dt;
     }
+    _plottedSamples = filtered.length;
 
     // Ventana:
     final minKeepX = _t - windowSeconds;

@@ -30,6 +30,12 @@ class _PpgPageState extends State<PpgPage> {
   CaptureStatus _status = CaptureStatus.initial(driverName: 'PineTime');
   List<FlSpot> _spots = [];
 
+  double _sampleRateForDevice(String name) {
+    final normalized = name.toLowerCase();
+    if (normalized.contains('galaxy')) return 25.0;
+    return PineTimeDriver().sampleRateHz;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -38,6 +44,8 @@ class _PpgPageState extends State<PpgPage> {
     final driver = PineTimeDriver();
 
     // Si el driver requiere agregación (PineTime), se le pasa un agregador.
+    final sampleRateHz = _sampleRateForDevice(widget.device.name);
+
     controller = PpgCaptureController(
       ble: BleService(),
       recorder: CsvRecorder(),
@@ -46,7 +54,7 @@ class _PpgPageState extends State<PpgPage> {
       pollMs: 2000,
       recordSeconds: 90,
       windowSeconds: 30,
-      dt: 0.05,
+      sampleRateHz: sampleRateHz,
     );
 
     _statusSub = controller.status$.listen((s) {
