@@ -39,6 +39,9 @@ abstract class PpgDeviceDriver {
   /// Para dispositivos sin agregación, típicamente es 0.
   int get safetyTail;
 
+  /// Frecuencia de muestreo esperada del stream PPG (Hz).
+  double get sampleRateHz;
+
   /// Implementación del stream de bytes crudos.
   ///
   /// - Para READ: un loop que lee y hace delay.
